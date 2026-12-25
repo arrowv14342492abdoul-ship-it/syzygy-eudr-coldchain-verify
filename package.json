@@ -1,0 +1,56 @@
+{
+  "name": "@syzygy-pqc/eudr-coldchain-verify",
+  "version": "1.0.0",
+  "description": "Free Apache-2.0 (€0 Forever) zero-dependency offline verifier CLI & ESM library for EU EUDR (Dec 30, 2026) GeoJSON/TRACES DDS plots, US FDA FSMA 204 CTE/KDE & GS1 EPCIS 2.0 chains, Arrhenius Q10 FEFO cold-chain spoilage math, and FIPS 204 ML-DSA-87 / C2PA 2.1 SHA-512||SHA3-512 food provenance bundles.",
+  "type": "module",
+  "license": "Apache-2.0",
+  "author": "Syzygy Holdings B.V. (Netherlands · Standalone EU Entity)",
+  "homepage": "https://github.com/arrowv14342492abdoul-ship-it/syzygy-eudr-coldchain-verify#readme",
+  "bugs": {
+    "url": "https://github.com/arrowv14342492abdoul-ship-it/syzygy-eudr-coldchain-verify/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/arrowv14342492abdoul-ship-it/syzygy-eudr-coldchain-verify.git"
+  },
+  "bin": {
+    "eudr-coldchain-verify": "bin/eudr-coldchain-verify.mjs",
+    "syz-eudr-verify": "bin/eudr-coldchain-verify.mjs"
+  },
+  "exports": {
+    ".": "./src/index.mjs"
+  },
+  "files": [
+    "bin/",
+    "src/",
+    "LICENSE",
+    "README.md",
+    "SECURITY.md"
+  ],
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "keywords": [
+    "eudr",
+    "fsma-204",
+    "gs1-epcis",
+    "cold-chain",
+    "fefo",
+    "arrhenius",
+    "pqc",
+    "ml-dsa-87",
+    "fips-204",
+    "c2pa",
+    "sha3-512",
+    "regenerative-agriculture",
+    "offline-verifier"
+  ],
+  "scripts": {
+    "test": "node --test test/eudrColdchainVerify.test.mjs",
+    "selftest": "node bin/eudr-coldchain-verify.mjs selftest"
+  },
+  "dependencies": {},
+  "publishConfig": {
+    "access": "public"
+  }
+}
