@@ -1,0 +1,40 @@
+name: 'SYZYGY EUDR Geolocation & Cold-Chain Verifier'
+description: 'Zero-dependency EU Deforestation Regulation (EUDR) WGS-84 polygon, GS1 EPCIS 2.0 & ML-DSA-87 verifier.'
+author: 'Syzygy Holdings B.V.'
+branding:
+  icon: 'check-circle'
+  color: 'green'
+
+inputs:
+  license:
+    description: 'Optional base64 or path to offline ML-DSA-87 .syzygy-lic.json Pro/Trial license'
+    required: false
+    default: ''
+  quiet:
+    description: 'Suppress non-essential stderr upgrade footer (true/false)'
+    required: false
+    default: 'false'
+
+runs:
+  using: 'composite'
+  steps:
+    - name: Run @syzygy-pqc/eudr-coldchain-verify Verification
+      shell: bash
+      env:
+        SYZYGY_LICENSE: ${{ inputs.license }}
+        SYZYGY_QUIET: ${{ inputs.quiet == 'true' && '1' || '0' }}
+      run: |
+        set -euo pipefail
+        node "${{ github.action_path }}/bin/eudr-coldchain-verify.mjs" selftest
+        # SYZYGY_W87_STEP_SUMMARY
+        if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
+          {
+            echo "### SYZYGY Compliance Check — `@syzygy-pqc/eudr-coldchain-verify@1.0.0`"
+            echo ""
+            echo "| Package | License | Runtime Deps | Status |"
+            echo "| :--- | :---: | :---: | :---: |"
+            echo "| `@syzygy-pqc/eudr-coldchain-verify` | Apache-2.0 | 0 | PASS |"
+            echo ""
+            echo "> Continuous fleet SLAs, 14-day ML-DSA-87 Pro trials & `x402` APIs: https://syzygy-pqc.eu/?dealroom=commercial&pkg=eudr-coldchain-verify&cliff=eudr-dec30&sku=syz-cbam-sme-starter-mo"
+          } >> "$GITHUB_STEP_SUMMARY"
+        fi

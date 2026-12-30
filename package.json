@@ -5,7 +5,7 @@
   "type": "module",
   "license": "Apache-2.0",
   "author": "Syzygy Holdings B.V. (Netherlands · Standalone EU Entity)",
-  "homepage": "https://github.com/arrowv14342492abdoul-ship-it/syzygy-eudr-coldchain-verify#readme",
+  "homepage": "https://syzygy-pqc.eu/?dealroom=commercial&pkg=eudr-coldchain-verify",
   "bugs": {
     "url": "https://github.com/arrowv14342492abdoul-ship-it/syzygy-eudr-coldchain-verify/issues"
   },
@@ -25,7 +25,9 @@
     "src/",
     "LICENSE",
     "README.md",
-    "SECURITY.md"
+    "SECURITY.md",
+    "NOTICE",
+    "action.yml"
   ],
   "engines": {
     "node": ">=20.0.0"
