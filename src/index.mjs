@@ -2,50 +2,94 @@
  * @license
  * SPDX-License-Identifier: Apache-2.0
  *
- * `@syzygy-pqc/eudr-coldchain-verify` v1.0.0 — Free Apache-2.0 (€0 Forever) Offline Verifier
- * Public ESM API Barrel Export.
+ * `@syzygy-pqc/eudr-coldchain-verify` v1.1.0 — Free Apache-2.0 (€0 Forever) Offline Verifier
+ * Uses `@noble/post-quantum` (`deps=1`) for real FIPS 204 ML-DSA-87 signature verification.
  */
 
-import crypto from 'node:crypto';
-import { computeGeodesicRingAreaHa, ringHasSelfIntersection, validateEudrPlotAndDds } from './eudrGeoJson.mjs';
-import { validateFsma204EpcisChain } from './fsma204Epcis.mjs';
-import { evaluateFefoThermalExcursion } from './fefoArrhenius.mjs';
 import {
+  computeGeodesicRingAreaHa,
+  computeSignedGeodesicRingAreaM2,
+  countDecimalPlaces,
+  inspectRawGeoJsonCoordinatePrecision,
+  parseStrictIsoDate,
+  ringHasSelfIntersection,
+  validateEudrPlotAndDds,
+} from './eudrGeoJson.mjs';
+import { exportFsma204SortableCsv, validateFsma204EpcisChain } from './fsma204Epcis.mjs';
+import {
+  computeArrheniusAccelerationFactor,
+  evaluateFefoThermalExcursion,
+} from './fefoArrhenius.mjs';
+import {
+  ML_DSA_87_PUBLIC_KEY_BYTES,
   ML_DSA_87_SIGNATURE_BYTES,
   ML_DSA_87_SIGNATURE_HEX_LEN,
+  ML_DSA_87_SPKI_HEADER_HEX,
   canonicalStringify,
   computeDualFamilyDigest,
+  extractMlDsa87RawPublicKeyFromSpkiPem,
+  generateMlDsa87Keypair,
+  signPqcFoodProvenanceBundle,
   verifyPqcFoodProvenanceEnvelope,
+  wrapMlDsa87PublicKeyToSpkiPem,
 } from './pqcEnvelope.mjs';
+import { toCycloneDx16Cbom, toSarif210 } from './exporters.mjs';
+
+export const PACKAGE_VERSION = '1.1.0';
 
 export {
+  ML_DSA_87_PUBLIC_KEY_BYTES,
   ML_DSA_87_SIGNATURE_BYTES,
   ML_DSA_87_SIGNATURE_HEX_LEN,
+  ML_DSA_87_SPKI_HEADER_HEX,
   canonicalStringify,
+  computeArrheniusAccelerationFactor,
   computeDualFamilyDigest,
   computeGeodesicRingAreaHa,
+  computeSignedGeodesicRingAreaM2,
+  countDecimalPlaces,
   evaluateFefoThermalExcursion,
+  exportFsma204SortableCsv,
+  extractMlDsa87RawPublicKeyFromSpkiPem,
+  generateMlDsa87Keypair,
+  inspectRawGeoJsonCoordinatePrecision,
+  parseStrictIsoDate,
   ringHasSelfIntersection,
+  signPqcFoodProvenanceBundle,
+  toCycloneDx16Cbom,
+  toSarif210,
   validateEudrPlotAndDds,
   validateFsma204EpcisChain,
   verifyPqcFoodProvenanceEnvelope,
+  wrapMlDsa87PublicKeyToSpkiPem,
 };
 
 /**
  * Runs complete offline verification across EUDR GeoJSON/DDS, FDA FSMA 204 / EPCIS 2.0,
- * Arrhenius Q10 FEFO cold-chain telemetry, and Dual-Family PQC / C2PA 2.1 attestation.
+ * Arrhenius/MKT/Q10 FEFO cold-chain telemetry, and real FIPS 204 ML-DSA-87 attestation.
+ * Spoiled / `QUARANTINE_INSPECT` lots fail `valid: false` cleanly!
  */
-export function verifyEudrColdchainBundle(bundle) {
-  const pqc = verifyPqcFoodProvenanceEnvelope(bundle);
-  const eudr = validateEudrPlotAndDds(bundle?.payload?.eudrDds);
-  const fsma204 = validateFsma204EpcisChain(bundle?.payload?.fsma204Chain);
-  const fefo = evaluateFefoThermalExcursion(bundle?.payload?.coldChainTrace);
+export function verifyEudrColdchainBundle(bundle, options = {}) {
+  const pqc = verifyPqcFoodProvenanceEnvelope(bundle, options);
+  const eudr = validateEudrPlotAndDds(bundle?.payload?.eudrDds, options);
+  const fsma204 = validateFsma204EpcisChain(bundle?.payload?.fsma204Chain, options);
 
-  const errors = [...pqc.errors, ...eudr.errors, ...fsma204.errors];
+  let fefo;
+  try {
+    fefo = evaluateFefoThermalExcursion(bundle?.payload?.coldChainTrace);
+  } catch (err) {
+    fefo = {
+      valid: false,
+      fefoRoutingAction: 'QUARANTINE_INSPECT',
+      errors: [err instanceof Error ? err.message : 'INVALID_FEFO_KINETIC_PARAMETERS'],
+    };
+  }
+
+  const errors = [...pqc.errors, ...eudr.errors, ...fsma204.errors, ...(fefo.errors || [])];
   return {
     valid: errors.length === 0,
     packageName: '@syzygy-pqc/eudr-coldchain-verify',
-    version: '1.0.0',
+    version: PACKAGE_VERSION,
     license: 'Apache-2.0',
     pqc,
     eudr,
@@ -56,7 +100,7 @@ export function verifyEudrColdchainBundle(bundle) {
 }
 
 /**
- * Generates a deterministic self-contained reference bundle for offline `selftest` and CI validation.
+ * Generates a real cryptographically signed FIPS 204 ML-DSA-87 reference bundle for offline `selftest`.
  */
 export function buildCanonicalDemoBundle() {
   const payload = {
@@ -64,6 +108,7 @@ export function buildCanonicalDemoBundle() {
     producerEntity: 'Syzygy Holdings B.V. · Wageningen Demo Co-op',
     eudrDds: {
       commodity: 'cocoa',
+      countryRiskTier: 'STANDARD',
       declaredAreaHa: 18.5,
       deforestationFreePost2020: true,
       baselineSatelliteDateIso: '2020-12-31',
@@ -83,6 +128,8 @@ export function buildCanonicalDemoBundle() {
     fsma204Chain: {
       traceabilityLotCode: 'TLC-NL-RTM-20261225-01',
       epcisId: 'urn:epc:id:sgtin:8712345.012345.2026001',
+      productDescription: 'Fermented Raw Cocoa Beans (Grade A)',
+      tlcSource: 'GLN-8712345000028',
       events: [
         {
           cteType: 'HARVESTING',
@@ -111,6 +158,8 @@ export function buildCanonicalDemoBundle() {
           locationGlnOrFfr: 'GLN-8712345000028',
           quantity: 12000,
           uom: 'kg',
+          referenceDocType: 'BOL',
+          referenceDocNumber: 'BOL-RTM-2026-8841',
         },
         {
           cteType: 'RECEIVING',
@@ -118,6 +167,8 @@ export function buildCanonicalDemoBundle() {
           locationGlnOrFfr: 'GLN-8712345000097',
           quantity: 12000,
           uom: 'kg',
+          referenceDocType: 'PO',
+          referenceDocNumber: 'PO-NL-2026-0091',
         },
       ],
     },
@@ -129,26 +180,11 @@ export function buildCanonicalDemoBundle() {
     },
   };
 
-  const digest = computeDualFamilyDigest(payload, 'SYZYGY-TERRA-EUDR-V1');
-  // Deterministic 4,627-byte (9,254-hex) structural ML-DSA-87 demonstration seal bound to dual digest
-  let sigHex = '';
-  let ctr = 0;
-  while (sigHex.length < ML_DSA_87_SIGNATURE_HEX_LEN) {
-    sigHex += crypto.createHash('sha512').update(`${digest.combinedHex}:${ctr}`).digest('hex');
-    ctr += 1;
-  }
-
-  return {
-    payload,
-    attestation: {
-      domain: digest.domain,
-      digestAlgorithm: digest.algorithm,
-      sha512Hex: digest.sha512Hex,
-      sha3_512Hex: digest.sha3_512Hex,
-      signatureAlgorithm: 'FIPS-204-ML-DSA-87',
-      signatureBytes: ML_DSA_87_SIGNATURE_BYTES,
-      mlDsa87SignatureHex: sigHex.slice(0, ML_DSA_87_SIGNATURE_HEX_LEN),
-      c2paManifestId: 'urn:c2pa:syzygy:terra:20261225:001',
-    },
-  };
+  // Real FIPS 204 ML-DSA-87 keypair + real lattice signature via @noble/post-quantum
+  const deterministicSeed = new Uint8Array(32).fill(0x5a);
+  const keypair = generateMlDsa87Keypair(deterministicSeed);
+  return signPqcFoodProvenanceBundle(payload, keypair, {
+    domain: 'SYZYGY-TERRA-EUDR-V1',
+    c2paManifestId: 'urn:c2pa:syzygy:terra:20261230:001',
+  });
 }

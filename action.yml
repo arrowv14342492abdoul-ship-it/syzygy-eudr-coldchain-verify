@@ -1,11 +1,27 @@
 name: 'SYZYGY EUDR Geolocation & Cold-Chain Verifier'
-description: 'Zero-dependency EU Deforestation Regulation (EUDR) WGS-84 polygon, GS1 EPCIS 2.0 & ML-DSA-87 verifier.'
+description: 'Offline EU EUDR (Reg 2023/1115 & 2025/2650), FDA FSMA 204, Arrhenius/MKT FEFO & real FIPS 204 ML-DSA-87 verifier.'
 author: 'Syzygy Holdings B.V.'
 branding:
   icon: 'check-circle'
   color: 'green'
 
 inputs:
+  command:
+    description: 'CLI subcommand: verify-bundle, verify-eudr, verify-fsma204, calc-fefo, or selftest'
+    required: false
+    default: 'selftest'
+  file:
+    description: 'Path to caller JSON bundle/DDS/EPCIS/trace file (required unless command is selftest)'
+    required: false
+    default: ''
+  trusted-pubkey:
+    description: 'Optional path to trusted FIPS 204 ML-DSA-87 SPKI PEM public key for issuer pinning'
+    required: false
+    default: ''
+  format:
+    description: 'Output format: json, sarif, cbom, or csv'
+    required: false
+    default: 'json'
   license:
     description: 'Optional base64 or path to offline ML-DSA-87 .syzygy-lic.json Pro/Trial license'
     required: false
@@ -18,23 +34,45 @@ inputs:
 runs:
   using: 'composite'
   steps:
-    - name: Run @syzygy-pqc/eudr-coldchain-verify Verification
+    - name: Run @syzygy-pqc/eudr-coldchain-verify v1.1.0
       shell: bash
       env:
+        FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
         SYZYGY_LICENSE: ${{ inputs.license }}
         SYZYGY_QUIET: ${{ inputs.quiet == 'true' && '1' || '0' }}
+        INPUT_CMD: ${{ inputs.command }}
+        INPUT_FILE: ${{ inputs.file }}
+        INPUT_PUBKEY: ${{ inputs.trusted-pubkey }}
+        INPUT_FORMAT: ${{ inputs.format }}
       run: |
         set -euo pipefail
-        node "${{ github.action_path }}/bin/eudr-coldchain-verify.mjs" selftest
+        if [ ! -d "${{ github.action_path }}/node_modules/@noble/post-quantum" ]; then
+          npm --prefix "${{ github.action_path }}" install --omit=dev --no-audit --no-fund >/dev/null
+        fi
+        ARGS=("$INPUT_CMD")
+        if [ -n "$INPUT_FILE" ]; then
+          ARGS+=("$INPUT_FILE")
+        fi
+        if [ -n "$INPUT_PUBKEY" ]; then
+          ARGS+=("--trusted-pubkey" "$INPUT_PUBKEY" "--require-trusted-key")
+        fi
+        ARGS+=("--format=$INPUT_FORMAT")
+        set +e
+        node "${{ github.action_path }}/bin/eudr-coldchain-verify.mjs" "${ARGS[@]}"
+        EXIT_CODE=$?
+        set -e
+        STATUS="PASS"
+        if [ "$EXIT_CODE" -ne 0 ]; then STATUS="FAIL (exit $EXIT_CODE)"; fi
         # SYZYGY_W87_STEP_SUMMARY
         if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
           {
-            echo "### SYZYGY Compliance Check — `@syzygy-pqc/eudr-coldchain-verify@1.0.0`"
+            echo "### SYZYGY Compliance Check — \`@syzygy-pqc/eudr-coldchain-verify@1.1.0\`"
             echo ""
-            echo "| Package | License | Runtime Deps | Status |"
-            echo "| :--- | :---: | :---: | :---: |"
-            echo "| `@syzygy-pqc/eudr-coldchain-verify` | Apache-2.0 | 0 | PASS |"
+            echo "| Package | License | Runtime Deps | Command | Status |"
+            echo "| :--- | :---: | :---: | :---: | :---: |"
+            echo "| \`@syzygy-pqc/eudr-coldchain-verify\` | Apache-2.0 | 1 (\`@noble/post-quantum\`) | \`$INPUT_CMD\` | $STATUS |"
             echo ""
-            echo "> Continuous fleet SLAs, 14-day ML-DSA-87 Pro trials & `x402` APIs: https://syzygy-pqc.eu/?dealroom=commercial&pkg=eudr-coldchain-verify&cliff=eudr-dec30&sku=syz-cbam-sme-starter-mo"
+            echo "> Continuous fleet SLAs, 14-day ML-DSA-87 Pro trials & \`x402\` APIs: https://syzygy-pqc.eu/?dealroom=commercial&pkg=eudr-coldchain-verify&cliff=eudr-dec30&sku=syz-cbam-sme-starter-mo"
           } >> "$GITHUB_STEP_SUMMARY"
         fi
+        exit "$EXIT_CODE"

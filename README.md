@@ -3,39 +3,41 @@
 <!-- SYZYGY_W87_BADGES_START -->
 [![npm version](https://img.shields.io/npm/v/%40syzygy-pqc%2Feudr-coldchain-verify?color=06b6d4&label=npm)](https://www.npmjs.com/package/@syzygy-pqc/eudr-coldchain-verify)
 [![License: Apache-2.0](https://img.shields.io/badge/License-Apache--2.0-10b981.svg)](./LICENSE)
-[![Node.js >=22](https://img.shields.io/badge/node-%3E%3D22-3b82f6.svg)](https://nodejs.org)
+[![Node.js >=20](https://img.shields.io/badge/node-%3E%3D20-3b82f6.svg)](https://nodejs.org)
 [![Commercial Pro & x402](https://img.shields.io/badge/SYZYGY%20Pro%20%26%20x402-syzygy--pqc.eu-8b5cf6.svg)](https://syzygy-pqc.eu/?dealroom=commercial&pkg=eudr-coldchain-verify&cliff=eudr-dec30&sku=syz-cbam-sme-starter-mo)
 <!-- SYZYGY_W87_BADGES_END -->
 
-Zero-dependency Node.js (`>=20.0.0`) CLI & ESM library by **`Syzygy Holdings B.V.` (Wageningen / Foodvalley, Netherlands · Division #17 `SYZ-TERRA-OS`)** for deterministic offline verification of safe, zero-toxic farm-to-fork food provenance bundles:
+Offline Node.js (`>=20.0.0`) CLI & ESM library (`1` audited runtime cryptographic dependency: `@noble/post-quantum`) by **`Syzygy Holdings B.V.` (Netherlands · Standalone EU Entity · Division #17 `SYZ-TERRA-OS`)** for deterministic verification of farm-to-fork food provenance bundles:
 
-- **EU EUDR (Regulation (EU) 2023/1115 · applies Dec 30, 2026):** RFC 7946 GeoJSON WGS84 `>=6`-decimal coordinate validation, spherical-excess geodesic area calculation, self-intersection detection, mandatory Polygon enforcement for plots `>=4.0 ha` (centroids permitted `<4.0 ha`), `2020-12-31` deforestation cutoff validation, and 7-commodity TRACES NT DDS schema verification.
-- **US FDA `FSMA 204` (Jul 20, 2028) & GS1 EPCIS 2.0:** Food Traceability List Critical Tracking Events (`HARVESTING`, `COOLING`, `INITIAL_PACKING`, `SHIPPING`, `RECEIVING`, `TRANSFORMATION`), Key Data Elements, chronological monotonicity, and GS1 identifier checks.
-- **Arrhenius / $Q_{10}$ Cold-Chain FEFO Spoilage Telemetry:** Calculates kinetic equivalent thermal aging, extra spoilage hours lost, remaining shelf life, and dynamic `STANDARD_DC` / `PRIORITY_NEAREST_DC` / `QUARANTINE_INSPECT` FEFO routing aligned with EU `FOODGUARD`.
-- **Dual-Family `SHA-512 || SHA3-512` & FIPS 204 `ML-DSA-87` / C2PA 2.1 Envelope Verification:** Tamper-evident offline verification using Node built-in `node:crypto` (`0` third-party dependencies).
+- **EU EUDR — Regulation (EU) 2023/1115 as amended by Reg (EU) 2024/3234 & Reg (EU) 2025/2650:**
+  - **Statutory Timelines:** Applies **30 December 2026** for large & medium operators/traders (and micro/small operators already under the EU Timber Regulation), **30 June 2027** for other micro & small operators (established by 31 Dec 2024), and **30 December 2027** for Delegated Reg (EU) 2026/2102 Annex I additions; supports `Reg (EU) 2025/1093` country risk tiers (`LOW` / `STANDARD` / `HIGH`).
+  - **Art. 9(1)(d) Geolocation & Geometry:** Supports `Point`, `Polygon` (with interior holes subtracted), `MultiPolygon`, `Feature`, and `FeatureCollection`; enforces Polygon strictly for **`> 4.0 ha`** plots with the statutory **`cattle` single-point exemption**; preserves exact raw-JSON `>= 6`-decimal coordinate precision (including trailing zeros like `51.969200` while rejecting `1e-1` shortcuts); computes WGS84 authalic area (`R = 6,371,007.2 m`) with antimeridian handling, RFC 7946 winding checks, strict ISO-8601 `<= 2020-12-31` cutoff validation, and proper + collinear/T-junction self-intersection detection.
+- **US FDA `FSMA 204` (`21 CFR Part 1 Subpart S` · Jul 20, 2028) & GS1 EPCIS 2.0:** Validates CTEs, KDEs (`--strict-kdes`), chronological monotonicity, and exports real **24-hour electronic sortable RFC 4180 CSV (`--csv`)**.
+- **True Arrhenius + Mean Kinetic Temperature (MKT) + $Q_{10}$ Cold-Chain FEFO Engine:** Evaluates both $Q_{10}$ and Arrhenius ($k(T)/k(T_{\text{ref}}) = \exp(\frac{E_a}{R}(\frac{1}{T_{\text{ref}}} - \frac{1}{T}))$) kinetics plus time-weighted MKT; spoiled / `QUARANTINE_INSPECT` lots fail bundle verification (`valid: false`, CLI exit `2`).
+- **Real FIPS 204 `ML-DSA-87` + Dual-Family `SHA-512 || SHA3-512` Verification:** Cryptographically verifies `4,627 B` `ML-DSA-87` signatures via `@noble/post-quantum` (`2,592 B` RFC 9881 SPKI OID `2.16.840.1.101.3.4.3.19`), supports **`--trusted-pubkey <pub.pem>`** and **`--require-trusted-key`** issuer pinning, and binds `c2paManifestId` inside the signed transcript (note: full JUMBF/COSE container parsing is not performed in this CLI).
+- **CI/CD Standards Output:** Emits **OASIS SARIF 2.1.0 (`--sarif`)**, **OWASP CycloneDX 1.6 CBOM (`--cbom`)**, and **FDA FSMA 204 CSV (`--csv`)**.
 
 ## Quickstart
 
 ```bash
 yarn add @syzygy-pqc/eudr-coldchain-verify
-node bin/eudr-coldchain-verify.mjs selftest
-node --test test/eudrColdchainVerify.test.mjs
+yarn eudr-coldchain-verify selftest
+yarn eudr-coldchain-verify verify-bundle ./bundle.json --trusted-pubkey ./issuer.pub.pem --sarif
+yarn eudr-coldchain-verify verify-fsma204 ./epcis.json --csv
 ```
 
 ## License & `€0 Forever` Open-Core Guarantee
 
-Licensed under **Apache License 2.0**. Permanently `€0 Forever` under SYZYGY's `CANONICAL_FREE_FOREVER_LOCK` so EU importers, cooperatives, and food retailers face zero vendor lock-in.
+Licensed under **Apache License 2.0** (`1` runtime dependency: `@noble/post-quantum@^0.8.0`). Permanently `€0 Forever` under SYZYGY's `CANONICAL_FREE_FOREVER_LOCK`.
 
 <!-- SYZYGY_W87_PLG_START -->
 ---
 
 ## Commercial Pro, Enterprise Fleet & Autonomous `x402` API
 
-This CLI is **€0 Forever (Apache-2.0)** for local and CI/CD verification. Need continuous multi-cluster automation, offline FIPS 204 ML-DSA-87 compliance certificates (`.syzygy-lic.json`), or pay-per-call AI agent verification?
-
 | Tier | Deployment & Capabilities | Pricing | Action |
 | :--- | :--- | :--- | :--- |
-| **Apache-2.0 Open-Core** | Local CLI, GitHub Actions, SARIF / CycloneDX CBOM | **€0 Forever** | `yarn add @syzygy-pqc/eudr-coldchain-verify` |
+| **Apache-2.0 Open-Core** | Local CLI, GitHub Actions, SARIF 2.1.0, CycloneDX 1.6 CBOM, FSMA CSV | **€0 Forever** | `yarn add @syzygy-pqc/eudr-coldchain-verify` |
 | **Pro Starter (Self-Serve Card / SEPA)** | 14-day business-email trial or instant `.syzygy-lic.json` ML-DSA-87 license (`--license`) | **From €249/mo** | [Start Pro / 14d Trial](https://syzygy-pqc.eu/?dealroom=commercial&pkg=eudr-coldchain-verify&cliff=eudr-dec30&sku=syz-cbam-sme-starter-mo) |
 | **Enterprise Suite (`SYZ-AQUA-COLDCHAIN EUDR`)** | Multi-cluster SLA, DORA Art. 28 exit escrow, PEPPOL BIS 3.0 PO / SEPA Instant (-1% rebate) | **Fixed-Firm Commercial** | [Commercial Deal-Room](https://syzygy-pqc.eu/?dealroom=commercial&pkg=eudr-coldchain-verify&cliff=eudr-dec30&sku=syz-cbam-sme-starter-mo) |
 | **Autonomous `x402` v2 API** | Pay-per-call Base Mainnet EURC/USDC or prepaid credits (`POST /api/x402/invoke/eudr-dds-verify`) | **Micro-metered** | [`eudr-dds-verify`](https://syzygy-pqc.eu/api/x402/invoke/eudr-dds-verify) |
